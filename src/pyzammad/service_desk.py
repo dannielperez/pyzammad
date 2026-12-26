@@ -393,7 +393,7 @@ class ZammadClient:
         return _parse_ticket(_object(self._request("POST", "/api/v1/tickets", body=payload)))
 
     def get_ticket(self, external_id: str) -> ZammadTicket:
-        payload = self._request("GET", f"/api/v1/tickets/{external_id}")
+        payload = self._request("GET", f"/api/v1/tickets/{external_id}?expand=true")
         return _parse_ticket(_object(payload))
 
     def find_ticket_by_number(self, number: str) -> ZammadTicket:
@@ -401,7 +401,7 @@ class ZammadClient:
         if not clean_number:
             raise _error(_CONFIGURATION_INVALID, retryable=False, ambiguous=False)
         query = quote(f"number:{clean_number}", safe="")
-        payload = self._request("GET", f"/api/v1/tickets/search?query={query}")
+        payload = self._request("GET", f"/api/v1/tickets/search?query={query}&expand=true")
         if not isinstance(payload, list) or not all(isinstance(item, dict) for item in payload):
             raise _error(_RESPONSE_INVALID, retryable=False, ambiguous=True)
         matches = [

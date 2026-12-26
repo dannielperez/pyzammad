@@ -201,7 +201,7 @@ def test_ticket_number_lookup_requires_one_exact_match():
 
     assert ticket.external_id == "42"
     assert session.request.call_args.args[1].endswith(
-        "/api/v1/tickets/search?query=number%3A74002",
+        "/api/v1/tickets/search?query=number%3A74002&expand=true",
     )
 
 
@@ -429,3 +429,28 @@ def test_ticket_preserves_arbitrary_json_fields_for_consumer_interpretation():
     assert ticket.field("asset_metadata") == provider_fields["asset_metadata"]
     assert ticket.field("nullable_attribute", "fallback") is None
     assert ticket.fields["number"] == "98033"
+
+
+@pytest.mark.parametrize("lookup", ["id", "number"])
+def test_ticket_reads_request_expanded_state_names(lookup):
+    session = Mock()
+
+    def response_for_request(method, url, **kwargs):
+        expanded = "expand=true" in url
+        ticket = {"id": 56, "number": "98053", "state_id": 4, "priority_id": 2}
+        if expanded:
+            ticket.update(state="closed", priority="2 normal")
+        return _response([ticket] if "/search?" in url else ticket)
+
+    session.request.side_effect = response_for_request
+    client = ZammadClient(
+        base_url="https://desk.example.test",
+        api_token=_CREDENTIAL,
+        timeout=(2, 8),
+        session=session,
+    )
+    result = client.get_ticket("56") if lookup == "id" else client.find_ticket_by_number("98053")
+    assert result.status == "closed"
+    assert result.priority == "2 normal"
+    assert result.field("state_id") == 4
+    assert session.request.call_count == 1
